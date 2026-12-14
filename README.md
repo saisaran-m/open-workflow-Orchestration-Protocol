@@ -1,133 +1,149 @@
 # OpenWOP — Open Workflow Orchestration Protocol
 
-**OpenWOP is an open, wire-level protocol for multi-agent workflow orchestration.** It defines how AI agents, deterministic tools, sub-workflows and human reviewers take turns inside one durable, suspendable, replayable run, and how independent hosts (workflow engines, SDKs, debuggers, agent runtimes) interoperate over the same contract.
+**OpenWOP is an open, wire-level protocol for durable multi-agent workflow orchestration.** It standardizes how AI agents, deterministic tools, sub-workflows, and human reviewers coordinate within a single suspendable and replayable run, enabling independent workflow engines, SDKs, debuggers, and agent runtimes to interoperate over a common contract.
 
-## Start here
+- **Repository:** [github.com/saisaran-m/open-workflow-Orchestration-Protocol](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol)
+- **Issues & Discussions:** [Issues](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/issues) | [Discussions](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/discussions)
+- **Security Policy:** [SECURITY.md](./SECURITY.md) | [Report a Vulnerability](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/security/advisories/new)
+- **License:** [Apache-2.0](./LICENSE) (code and tooling) and [CC BY 4.0](./LICENSE-DOCS) (specification prose and contracts)
 
-> **New to OpenWOP?** Watch the [one-and-a-half-minute film](https://www.youtube.com/watch?v=d5wD-NrhW3M), then pick one:
->
-> - **Try it, no sign-up:** [app.openwop.dev](https://app.openwop.dev/), the reference app ([privacy](https://app.openwop.dev/privacy)).
-> - **Run it on your own computer:** the [quickstart](https://openwop.dev/quickstart/) starts a small practice host in a few minutes.
-> - **Build a host:** start with [`docs/IMPLEMENT-CORE.md`](./docs/IMPLEMENT-CORE.md), not with the whole corpus. We are looking for the first independent implementation; [open an issue](https://github.com/openwop/openwop/issues/new) if you are trying one.
-> - **See every repository:** the SDKs, CLI, examples, packs and white-label app are listed at [github.com/openwop](https://github.com/openwop).
+---
 
-More: [every film](https://openwop.dev/videos/) · [the paper](https://doi.org/10.5281/zenodo.20576239) (Zenodo, CC BY 4.0; evidence in [`openwop/openwop-paper`](https://github.com/openwop/openwop-paper)) · [openwop.dev](https://openwop.dev/)
+## Protocol Architecture
 
-## Status
+OpenWOP separates client interaction, wire transport, runtime orchestration, state persistence, and external ecosystem integrations into cleanly bounded architectural layers.
 
-**The protocol is at major 2.** [`spec/v2/core/`](./spec/v2/core/) is the normative tree: thirty-one `Stable` documents under a kernel word budget, with optional extensions in [`spec/v2/ext/`](./spec/v2/ext/) and one declaration file, [`spec/v2/declaration.json`](./spec/v2/declaration.json). The corpus version is in [`spec/v2/release.json`](./spec/v2/release.json).
+```mermaid
+flowchart TB
+    subgraph Clients["Client Layer"]
+        SDK["SDKs (TypeScript / Python / Go)"]
+        CLI["CLI & Developer Tools"]
+        UI["Human Review & App Surfaces"]
+    end
 
-**v1 has reached end of support** ([RFC 0234](./RFCS/0234-maintainer-set-v1-end-of-support.md)). The v1 tree is frozen at [`spec/v1/`](./spec/v1/README.md) for clients that still speak it; new work targets v2. Migration: [`docs/migration/v1-to-v2.md`](./docs/migration/v1-to-v2.md).
+    subgraph Wire["Wire & Discovery Layer (REST + SSE + Webhooks)"]
+        DISC["GET /.well-known/openwop<br/>Capability Advertisement"]
+        NEG["OpenWOP-Version: 2<br/>Idempotency-Key & Auth Lanes"]
+        STRM["Closed Event Envelope<br/>SSE (Last-Event-ID), Poll, Signed Webhooks"]
+    end
 
-> **RFC status (262 RFCs excluding template):** RFCs that are `Accepted` (254), that are `Active` (4 — RFC 0121, RFC 0256, RFC 0261, RFC 0266), and that are `Draft` (1 — RFC 0038 Parked). Per-RFC detail: [`docs/PROTOCOL-STATUS.md`](./docs/PROTOCOL-STATUS.md).
+    subgraph Runtime["Orchestration Runtime"]
+        RUNS["Run Lifecycle<br/>Create / Cancel / Resume / Fork"]
+        INTR["Durable Interrupts<br/>Approval, Clarification, Refinement"]
+        RPLY["Deterministic Replay & Branching<br/>Side-Effect Suppression"]
+        MULTI["Multi-Agent Execution<br/>Orchestrators, Workers, Sub-Workflows"]
+    end
 
-What the protocol does not yet prove is listed in [`docs/KNOWN-LIMITS.md`](./docs/KNOWN-LIMITS.md).
+    subgraph State["Persistence, Identity & Security"]
+        LOG["Append-Only Event Log & Eras"]
+        CRED["Tenant Isolation & credentialRef<br/>OAuth Connector Flows"]
+        AUDIT["Sandbox Policy & Audit Integrity"]
+    end
 
-## Install
+    subgraph Interop["Ecosystem Interop & Packs"]
+        MCP["MCP Tool Catalog"]
+        A2A["A2A Cross-Host Messaging"]
+        PACKS["Signed Packs<br/>Nodes, Agents, Chains, Forms, Connections"]
+    end
 
-> **Published artifacts.** Protocol contract, 2.x line: [`@openwop/openwop-conformance`](https://www.npmjs.com/package/@openwop/openwop-conformance) (npm, **v2.50.1**) with its exact-pinned contract peer [`@openwop/spec-artifacts`](https://www.npmjs.com/package/@openwop/spec-artifacts) (**v2.50.1**), both published from this repo on the corpus tag. Client SDKs, 2.x line: [`@openwop/openwop`](https://www.npmjs.com/package/@openwop/openwop) (npm, **v2.10.0**) · [`openwop-client`](https://pypi.org/project/openwop-client/) (PyPI, **v2.10.0**) · `github.com/openwop/openwop-sdks/go/v2` (Go modules; tag `go/v2.10.0`). The three SDKs ship from [`openwop/openwop-sdks`](https://github.com/openwop/openwop-sdks) at feature parity, and the conformance suite versions independently (currently **v2.50.1**). The 1.x SDK line ([`github.com/openwop/openwop-sdks/go`](https://pkg.go.dev/github.com/openwop/openwop-sdks/go) (Go modules, **v1.7.0**), `@openwop/openwop@1`, `openwop-client<2`) remains installable for v1 clients.
+    Clients --> Wire
+    Wire --> Runtime
+    Runtime --> State
+    Runtime --> Interop
+```
 
-Measure a host with the suite:
+### Architectural Boundaries
+
+- **Discovery-first negotiation:** Clients inspect `GET /.well-known/openwop` with `OpenWOP-Version: 2` before invoking optional capabilities, ensuring hosts and clients agree on supported profiles without hard-coded assumptions.
+- **Wire-level durability:** Long-running steps and human approvals suspend execution via structured interrupts (`waiting-approval`) and persist to an append-only event log rather than pinning worker processes.
+- **Deterministic replay and fork:** Runs can be replayed or branched from any event boundary with recorded-fact re-emission and idempotent side-effect suppression.
+- **Zero-secret workflow definitions:** Workflows reference credentials indirectly via `credentialRef`; secret resolution remains isolated within host boundaries.
+- **Protocol scope separation:** OpenWOP governs workflow execution and run state; tool invocation contracts are delegated to MCP and cross-host agent messaging to A2A.
+
+---
+
+## Core Capabilities & RFC Reference
+
+This repository houses the protocol governance records, compatibility rules, operational guides, and 136 foundational RFCs ([`RFCS/`](./RFCS/)).
+
+| Capability | Architectural Guarantee | Reference |
+| --- | --- | --- |
+| **Capability Discovery** | Hosts advertise supported protocol versions and optional profiles via `/.well-known/openwop`. | [RFC 0088](./RFCS/0088-core-standard-profile.md) |
+| **Durable Interrupts** | Human-in-the-loop approval, clarification, and deployment gates suspend and resume against persisted state. | [RFC 0051](./RFCS/0051-approval-deployment-gate-primitive.md) |
+| **Replay & Fork** | Runs fork into `replay` or `branch` modes with declared nondeterminism handling and side-effect suppression. | [RFC 0041](./RFCS/0041-multi-agent-replay-under-nondeterminism.md) |
+| **Multi-Agent Execution** | Orchestrators, workers, fan-out/join sub-workflows, and reasoning events share unified causal tracking. | [RFC 0037](./RFCS/0037-multi-agent-execution-model.md), [RFC 0118](./RFCS/0118-parallel-subworkflow-fan-out-and-join.md) |
+| **Idempotency & Webhooks** | `Idempotency-Key` request deduplication, signed webhook delivery, and replay protection. | [RFC 0093](./RFCS/0093-protocol-hardening-webhooks-tokens-idempotency.md) |
+| **Identity & Credentials** | Tenant-workspace-principal isolation, host-managed credentials, and OAuth connector flows. | [RFC 0046](./RFCS/0046-host-credentials-capability.md), [RFC 0047](./RFCS/0047-host-oauth-connector-flows.md), [RFC 0048](./RFCS/0048-tenant-workspace-principal-identity-model.md) |
+| **Extensibility Packs** | Signed, versioned bundles for agents, workflow chains, connections, and UI/form surfaces. | [RFC 0003](./RFCS/0003-agent-packs.md), [RFC 0013](./RFCS/0013-workflow-chain-packs.md) |
+| **Cross-Host Interop** | Async durable A2A tasks alongside MCP tool integration. | [RFC 0100](./RFCS/0100-async-durable-a2a-tasks.md) |
+| **Conformance Certification** | Mechanical verification via witness classes and signed certification bundles. | [RFC 0089](./RFCS/0089-conformance-certification-bundle.md) |
+
+---
+
+## Repository Structure
+
+| Path | Description |
+| --- | --- |
+| [`RFCS/`](./RFCS/) | Architecture proposals and specifications (`0000-template.md` through `0135-workflow-chain-internal-visibility.md`). |
+| [`QUICKSTART-10MIN.md`](./QUICKSTART-10MIN.md) | Rapid walkthrough covering a v2 host, `curl`, TypeScript SDK, and SSE streaming. |
+| [`QUICKSTART.md`](./QUICKSTART.md) | End-to-end v2 walkthrough: discovery, auth, runs, webhooks, replay, packs, and conformance. |
+| [`INTEROP-MATRIX.md`](./INTEROP-MATRIX.md) | Recorded conformance results across reference host implementations. |
+| [`COMPATIBILITY.md`](./COMPATIBILITY.md) | Compatibility rules governing additive changes, safety fixes, and major bumps. |
+| [`GOVERNANCE.md`](./GOVERNANCE.md) | Specification change process, decision rules, and project stewardship. |
+| [`MAINTAINERS.md`](./MAINTAINERS.md) | Maintainer roster and review responsibilities. |
+| [`SECURITY.md`](./SECURITY.md) | Vulnerability disclosure policy, response SLAs, and threat model index. |
+| [`ROADMAP.md`](./ROADMAP.md) | Protocol milestones, standardization gates, and research references. |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution guidelines, DCO sign-off requirements, and local verification checks. |
+| [`PUBLISHING.md`](./PUBLISHING.md) | Release and package publishing procedures. |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Version history and release notes. |
+| [`package.json`](./package.json) | Corpus metadata and validation scripts. |
+| [`context7.json`](./context7.json) | Context7 indexing configuration and integration rules. |
+
+---
+
+## Quickstart & Conformance Tooling
+
+Published protocol packages (2.x line):
+
+- **Conformance Suite:** `@openwop/openwop-conformance` and `@openwop/spec-artifacts` (npm)
+- **Client SDKs:** `@openwop/openwop` (TypeScript/npm), `openwop-client` (Python/PyPI), `github.com/openwop/openwop-sdks/go/v2` (Go)
+
+Validate a host implementation against the v2 conformance suite:
 
 ```bash
 npm install --legacy-peer-deps @openwop/openwop-conformance @openwop/spec-artifacts
 OPENWOP_BASE_URL=https://your-host.example npx openwop-conformance --target-major 2
 ```
 
-## What OpenWOP gives you
+For step-by-step setup, see [`QUICKSTART-10MIN.md`](./QUICKSTART-10MIN.md) and [`QUICKSTART.md`](./QUICKSTART.md).
 
-| Concern | Guarantee | Spec |
-| --- | --- | --- |
-| **Durable suspend and resume** | A human-gated or long-running step does not pin a process; the run persists and resumes against the same state. | [`interrupt.md`](./spec/v2/core/interrupt.md), [`persistence.md`](./spec/v2/core/persistence.md) |
-| **Replay and fork** | Any point in a run's event log can be forked into a new run, in `replay` or `branch` mode. | [`replay.md`](./spec/v2/core/replay.md) |
-| **Versioning** | Hosts and clients negotiate the protocol version, and a deploy never breaks an in-flight run. | [`versioning.md`](./spec/v2/core/versioning.md) |
-| **Events and streaming** | One closed event envelope, delivered by SSE (with stream modes), long-poll and webhooks. | [`events.md`](./spec/v2/core/events.md), [`webhooks.md`](./spec/v2/core/webhooks.md) |
-| **Human in the loop** | One `interrupt` shape for approval, clarification, refinement and cancellation. | [`interrupt.md`](./spec/v2/core/interrupt.md) |
-| **Idempotency** | HTTP `Idempotency-Key` for retries and an engine invocation id for replays. | [`idempotency.md`](./spec/v2/core/idempotency.md) |
-| **Identity and secrets** | Tenant-bound ids, auth lanes, and per-tenant credentials that never enter a workflow definition. | [`identity.md`](./spec/v2/core/identity.md), [`oauth.md`](./spec/v2/core/oauth.md) |
-| **Multi-agent execution** | Orchestrators, workers, sub-workflows and agent identity, with reasoning events. | [`execution.md`](./spec/v2/core/execution.md) |
-| **Packs** | Signed, versioned bundles of nodes, agents, workflow chains, forms and connections. | [`packs.md`](./spec/v2/core/packs.md) |
-| **Interop** | OpenWOP runs the workflow; MCP exposes tools to it, and A2A carries messages between agents on different hosts. | [`interop.md`](./spec/v2/core/interop.md) |
-| **Capabilities** | One discovery document says what a host offers; presence is the claim. | [`capabilities.md`](./spec/v2/core/capabilities.md) |
+---
 
-OpenWOP does not standardize the model call, the orchestration topology inside a node graph, the tool-exposure protocol (that is MCP) or cross-process agent messaging (that is A2A).
+## Ecosystem Repositories
 
-## Security and conformance
+- **This Repository:** [saisaran-m/open-workflow-Orchestration-Protocol](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol)
+- **Client SDKs:** [openwop/openwop-sdks](https://github.com/openwop/openwop-sdks) (TypeScript, Python, Go)
+- **Example & Reference Hosts:** [openwop/openwop-examples](https://github.com/openwop/openwop-examples)
+- **Reference App:** [openwop/openwop-app](https://github.com/openwop/openwop-app)
+- **Pack Registry:** [openwop/openwop-registry](https://github.com/openwop/openwop-registry)
+- **CLI:** [openwop/openwop-cli](https://github.com/openwop/openwop-cli)
 
-> **SECURITY surface:** 225 invariants in [`SECURITY/invariants.yaml`](./SECURITY/invariants.yaml) — 188 protocol-tier (verified at the spec gate; every one has at least one public test in [`conformance/src/scenarios/`](./conformance/src/scenarios/)), 35 reference-impl-tier (verified by reference impls' CI), 2 advisory.
+---
 
-The [conformance suite](./conformance/) decides compliance mechanically and signs a certification bundle per host. Each host's measured results are in [`INTEROP-MATRIX.md`](./INTEROP-MATRIX.md). To report a vulnerability, see [`SECURITY.md`](./SECURITY.md).
+## Governance & Contributing
 
-## Document index
+- Protocol proposals follow the process defined in [`RFCS/0001-rfc-process.md`](./RFCS/0001-rfc-process.md).
+- Contribution workflow and DCO requirements are documented in [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`GOVERNANCE.md`](./GOVERNANCE.md).
+- Please follow [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) in all repository interactions.
+- Report bugs or specification questions via [GitHub Issues](https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/issues).
 
-The v2 core corpus. Each document is the normative home of the capability families it names; [`spec/v2/README.md`](./spec/v2/README.md) explains the layout.
-
-| Document | Covers |
-| --- | --- |
-| [`overview.md`](./spec/v2/core/overview.md) | Axioms, reading order, retiring a surface, v1 end of support |
-| [`versioning.md`](./spec/v2/core/versioning.md) | Major negotiation, `OpenWOP-Version`, release identity |
-| [`capabilities.md`](./spec/v2/core/capabilities.md) | The discovery document and the capability record |
-| [`identity.md`](./spec/v2/core/identity.md) | Subjects, auth lanes, id grammars, resume tokens |
-| [`runs.md`](./spec/v2/core/runs.md) | Create, read, list, cancel and fork runs; run limits and residency |
-| [`events.md`](./spec/v2/core/events.md) | The event envelope, SSE, poll, envelopes, host events |
-| [`errors.md`](./spec/v2/core/errors.md) | The error envelope and code registry |
-| [`headers.md`](./spec/v2/core/headers.md) | `OpenWOP-*` headers |
-| [`interrupt.md`](./spec/v2/core/interrupt.md) | Interrupt kinds, resume values, re-entry |
-| [`idempotency.md`](./spec/v2/core/idempotency.md) | Request idempotency and effect identity |
-| [`replay.md`](./spec/v2/core/replay.md) | Replay and fork, side-effect suppression, declared nondeterminism |
-| [`persistence.md`](./spec/v2/core/persistence.md) | The event log, eras and the v1 reader rule |
-| [`conversation.md`](./spec/v2/core/conversation.md) | Multi-party conversation, channel presence |
-| [`execution.md`](./spec/v2/core/execution.md) | Multi-agent execution, sub-workflows, self-hosted runners |
-| [`security-defaults.md`](./spec/v2/core/security-defaults.md) | Sandbox, compensation, purpose labels, audit-log integrity |
-| [`webhooks.md`](./spec/v2/core/webhooks.md) | Subscriptions, signed delivery, durability, triggers |
-| [`interop.md`](./spec/v2/core/interop.md) | A2A and MCP |
-| [`host-services.md`](./spec/v2/core/host-services.md) | AI providers, prompts, MCP client, workspace and other host services |
-| [`storage.md`](./spec/v2/core/storage.md) | Storage families: files, key-value, tables, SQL, vectors, search, blobs, cache |
-| [`oauth.md`](./spec/v2/core/oauth.md) | OAuth connector flows and credentials |
-| [`tool-catalog.md`](./spec/v2/core/tool-catalog.md) | The tool catalog |
-| [`i18n.md`](./spec/v2/core/i18n.md) | Locale negotiation and localized content |
-| [`portability.md`](./spec/v2/core/portability.md) | Export and import of a host's estate |
-| [`packs.md`](./spec/v2/core/packs.md) | Pack identity, signing, engines, UI plugins |
-| [`node-pack-runtimes.md`](./spec/v2/core/node-pack-runtimes.md) | WASM and remote node-pack runtimes |
-| [`connection-packs.md`](./spec/v2/core/connection-packs.md) | Connection packs |
-| [`form-content-packs.md`](./spec/v2/core/form-content-packs.md) | Form content packs |
-| [`workflow-chain-packs.md`](./spec/v2/core/workflow-chain-packs.md) | Workflow chain packs |
-| [`artifact-type-packs.md`](./spec/v2/core/artifact-type-packs.md) | Artifact-type packs |
-| [`conformance.md`](./spec/v2/core/conformance.md) | Requirement ids, witness classes, certification bundles, the seams profile |
-| [`telemetry.md`](./spec/v2/core/telemetry.md) | OTLP export, run and node spans, the GenAI mapping |
-
-**Total**: 31 docs.
-
-Machine-readable artifacts: [`schemas/v2/`](./schemas/v2/), [`api/v2/openapi.yaml`](./api/v2/openapi.yaml), [`api/v2/asyncapi.yaml`](./api/v2/asyncapi.yaml) and [`api/seams-v2.yaml`](./api/seams-v2.yaml).
-
-## Quickstart
-
-- **[`QUICKSTART-10MIN.md`](./QUICKSTART-10MIN.md):** boot the v2 reference host and run a workflow over curl, an SDK and SSE.
-- **[`QUICKSTART.md`](./QUICKSTART.md):** the full v2 walkthrough against any host: discovery, auth, runs, streaming, webhooks, fork and replay, packs, conformance.
-- **Guides:** [`docs/IMPLEMENTER-PATH.md`](./docs/IMPLEMENTER-PATH.md) (from zero to a published certification), [`docs/PRODUCTION-RUNBOOK.md`](./docs/PRODUCTION-RUNBOOK.md), [`docs/SECURITY-OPERATOR-GUIDE.md`](./docs/SECURITY-OPERATOR-GUIDE.md), [`docs/PACK-AUTHOR-QUICKSTART.md`](./docs/PACK-AUTHOR-QUICKSTART.md).
-
-## Repositories
-
-This repository holds the protocol contract: the spec, schemas, OpenAPI and AsyncAPI documents, RFCs, SECURITY invariants and the conformance suite. Everything built on it lives in sibling repositories:
-
-- [`openwop/openwop-sdks`](https://github.com/openwop/openwop-sdks): the TypeScript, Python and Go client SDKs.
-- [`openwop/openwop-examples`](https://github.com/openwop/openwop-examples): reference hosts (including the v2 reference host) and runnable samples.
-- [`openwop/openwop-app`](https://github.com/openwop/openwop-app): the reference workflow-engine app behind app.openwop.dev.
-- [`openwop/openwop-registry`](https://github.com/openwop/openwop-registry): the pack catalog served at [packs.openwop.dev](https://packs.openwop.dev).
-- [`openwop/openwop-cli`](https://github.com/openwop/openwop-cli): the `@openwop/cli` command line.
-- [`openwop/openwop-site`](https://github.com/openwop/openwop-site): [openwop.dev](https://openwop.dev).
-
-## Contributing and governance
-
-- **Changes to the protocol** go through an RFC: [`RFCS/README.md`](./RFCS/README.md).
-- **How to contribute** (DCO sign-off, the `npm run openwop:check` gate): [`CONTRIBUTING.md`](./CONTRIBUTING.md).
-- **Compatibility rules** (additive, safety fix, breaking): [`COMPATIBILITY.md`](./COMPATIBILITY.md).
-- **Governance and maintainers:** [`GOVERNANCE.md`](./GOVERNANCE.md), [`MAINTAINERS.md`](./MAINTAINERS.md).
-- **Releases:** [`CHANGELOG.md`](./CHANGELOG.md), [`PUBLISHING.md`](./PUBLISHING.md).
-- **Roadmap:** [`ROADMAP.md`](./ROADMAP.md).
-
-Report a spec problem as a GitHub issue labelled `openwop-spec`, naming the document, the section and the requirement.
+---
 
 ## License
 
-Apache-2.0. See [`LICENSE`](./LICENSE).
+This repository uses a dual open-licensing model (see [`NOTICE`](./NOTICE)):
+
+- **Code, tooling, and scripts:** [Apache License 2.0](./LICENSE)
+- **Specification prose, schemas, and fixtures:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](./LICENSE-DOCS)
+
+Original copyright 2026 David Tufts and openwop contributors; repository modifications and distribution copyright 2026 [saisaran-m](https://github.com/saisaran-m).

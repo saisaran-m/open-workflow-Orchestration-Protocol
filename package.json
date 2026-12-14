@@ -3,6 +3,14 @@
   "version": "2.0.0",
   "private": true,
   "description": "OpenWOP protocol specification corpus (v2 current; v1 frozen) and release tooling.",
+  "homepage": "https://github.com/saisaran-m/open-workflow-Orchestration-Protocol#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saisaran-m/open-workflow-Orchestration-Protocol.git"
+  },
+  "bugs": {
+    "url": "https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/issues"
+  },
   "license": "Apache-2.0",
   "scripts": {
     "protocol:status": "node scripts/generate-protocol-status.mjs --write",

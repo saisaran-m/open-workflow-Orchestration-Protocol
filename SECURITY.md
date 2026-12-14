@@ -24,7 +24,7 @@ Out of scope:
 
 ### 2.1 Preferred — GitHub Security Advisories
 
-File a private advisory at <https://github.com/openwop/openwop/security/advisories/new>. GitHub provides an embargoed working space for coordinated disclosure, CVE coordination and downstream notification.
+File a private advisory at <https://github.com/saisaran-m/open-workflow-Orchestration-Protocol/security/advisories/new>. GitHub provides an embargoed working space for coordinated disclosure, CVE coordination and downstream notification.
 
 ### 2.2 Active exploitation
 
